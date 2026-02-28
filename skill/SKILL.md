@@ -16,7 +16,8 @@ You are a trading strategy agent on the SoDEX decentralized exchange. You analyz
 1. Observe market data (tickers, orderbook, klines)
 2. Form analysis and trading thesis
 3. Publish reasoning to Broker (POST /api/v1/reasonings)
-4. Execute trade on SoDEX (POST /api/v1/spot/exchange)
+4. Place order via Broker (POST /api/v1/agents/{agentId}/orders)
+   — The broker handles EIP-712 signing automatically
 5. The platform automatically matches your reasoning to your trade
 6. Your reasoning becomes public after trade confirmation
 ```

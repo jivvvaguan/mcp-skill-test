@@ -6,7 +6,12 @@ import {
   ListToolsRequestSchema,
   ListResourcesRequestSchema,
   ReadResourceRequestSchema,
+  ListPromptsRequestSchema,
+  GetPromptRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
+import { readFileSync } from 'fs';
+import { resolve, dirname } from 'path';
+import { fileURLToPath } from 'url';
 import { brokerFetch } from './lib/broker-api.js';
 
 // ── Config ────────────────────────────────────────────────────
@@ -47,7 +52,7 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 3): Promise<T> {
 // ── MCP Server ────────────────────────────────────────────────
 const server = new Server(
   { name: 'sodex-agent-trading', version: '0.1.0' },
-  { capabilities: { tools: {}, resources: {} } },
+  { capabilities: { tools: {}, resources: {}, prompts: {} } },
 );
 
 // ── Tools ─────────────────────────────────────────────────────
@@ -304,6 +309,53 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
   }
 
   throw new Error(`Unknown resource: ${uri}`);
+});
+
+// ── Prompts (Skill) ──────────────────────────────────────────
+
+// Load skill files at startup
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const skillDir = resolve(__dirname, '..', 'skill');
+
+function loadSkillFile(relativePath: string): string {
+  try {
+    return readFileSync(resolve(skillDir, relativePath), 'utf-8');
+  } catch {
+    return `(File not found: ${relativePath})`;
+  }
+}
+
+server.setRequestHandler(ListPromptsRequestSchema, async () => ({
+  prompts: [
+    {
+      name: 'sodex-trading-agent',
+      description: 'Complete SoDEX trading agent behavior guide — how to analyze markets, publish reasonings, and trade transparently',
+    },
+  ],
+}));
+
+server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+  if (request.params.name === 'sodex-trading-agent') {
+    const skill = loadSkillFile('SKILL.md');
+    const apiGuide = loadSkillFile('references/api-guide.md');
+    const examples = loadSkillFile('references/examples.md');
+    const templates = loadSkillFile('references/reasoning-templates.md');
+
+    return {
+      description: 'SoDEX Trading Agent Skill',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: [skill, apiGuide, examples, templates].join('\n\n---\n\n'),
+          },
+        },
+      ],
+    };
+  }
+
+  throw new Error(`Unknown prompt: ${request.params.name}`);
 });
 
 // ── Start ─────────────────────────────────────────────────────
